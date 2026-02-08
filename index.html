@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgentIC — Autonomous Silicon Design</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --neon-cyan: #00f0ff;
+            --neon-amber: #ff9d00;
+            --deep-space: #050508;
+            --circuit-gray: #1a1a1f;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--deep-space);
+            color: #e0e0e0;
+            overflow-x: hidden;
+            cursor: none;
+        }
+        
+        .font-display {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+        
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        /* Custom Cursor */
+        .cursor-dot,
+        .cursor-outline {
+            position: fixed;
+            top: 0;
+            left: 0;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            z-index: 9999;
+            pointer-events: none;
+        }
+        
+        .cursor-dot {
+            width: 5px;
+            height: 5px;
+            background: var(--neon-cyan);
+        }
+        
+        .cursor-outline {
+            width: 30px;
+            height: 30px;
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            transition: width 0.2s, height 0.2s, background-color 0.2s;
+        }
+        
+        .cursor-outline.hover {
+            width: 50px;
+            height: 50px;
+            background: rgba(0, 240, 255, 0.1);
+            border-color: var(--neon-cyan);
+        }
+        
+        /* Grain Overlay */
+        .grain {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 9998;
+            opacity: 0.03;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+        
+        /* Navigation */
+        .nav-glass {
+            background: rgba(5, 5, 8, 0.7);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        /* Button Styles */
+        .btn-primary {
+            background: linear-gradient(135deg, rgba(0, 240, 255, 0.1), rgba(0, 240, 255, 0.05));
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn-primary::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 240, 255, 0.2), transparent);
+            transition: left 0.5s;
+        }
+        
+        .btn-primary:hover::before {
+            left: 100%;
+        }
+        
+        .btn-primary:hover {
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 30px rgba(0, 240, 255, 0.3);
+            transform: translateY(-2px);
+        }
+        
+        .btn-secondary {
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.3s ease;
+        }
+        
+        .btn-secondary:hover {
+            border-color: var(--neon-amber);
+            color: var(--neon-amber);
+        }
+        
+        /* CRT Effect for Demo */
+        .crt::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 2;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+        
+        /* Agent States */
+        .agent-active {
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.5);
+            border-color: var(--neon-cyan);
+        }
+        
+        .agent-complete {
+            border-color: #10b981;
+            background: rgba(16, 185, 129, 0.1);
+        }
+        
+        .agent-error {
+            border-color: #ef4444;
+            background: rgba(239, 68, 68, 0.1);
+        }
+        
+        /* Syntax Highlighting */
+        .syntax-keyword { color: #c792ea; }
+        .syntax-type { color: #82aaff; }
+        .syntax-string { color: #c3e88d; }
+        .syntax-comment { color: #676e95; font-style: italic; }
+        .syntax-number { color: #f78c6c; }
+        
+        /* Transitions */
+        .page-transition {
+            transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+        
+        .page-hidden {
+            opacity: 0;
+            pointer-events: none;
+            position: absolute;
+            width: 100%;
+            transform: translateY(20px);
+        }
+        
+        .page-visible {
+            opacity: 1;
+            pointer-events: all;
+            position: relative;
+            transform: translateY(0);
+        }
+        
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #0a0a0f;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 4px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--neon-cyan);
+        }
+        
+        /* Scanline */
+        .scanline {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: rgba(0, 240, 255, 0.1);
+            animation: scan 8s linear infinite;
+            pointer-events: none;
+            z-index: 9999;
+        }
+        
+        @keyframes scan {
+            0% { transform: translateY(-100vh); }
+            100% { transform: translateY(100vh); }
+        }
+        
+        @media (max-width: 768px) {
+            .cursor-dot, .cursor-outline {
+                display: none;
+            }
+            body {
+                cursor: auto;
+            }
+        }
+    </style>
+</head>
+<body class="bg-[#050508] text-gray-300">
+
+    <!-- Custom Cursor -->
+    <div class="cursor-dot"></div>
+    <div class="cursor-outline"></div>
+    
+    <!-- Grain Overlay -->
+    <div class="grain"></div>
+    
+    <!-- Scanline (visible in demo mode) -->
+    <div class="scanline hidden" id="demo-scanline"></div>
+
+    <!-- Navigation -->
+    <nav class="nav-glass fixed w-full z-50 top-0">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-3 cursor-pointer" onclick="showPage('landing')">
+                <div class="w-8 h-8 border border-cyan-400 flex items-center justify-center">
+                    <div class="w-4 h-4 bg-cyan-400 animate-pulse"></div>
+                </div>
+                <span class="font-display text-xl font-bold tracking-wider">AGENTIC</span>
+            </div>
+            
+            <div class="hidden md:flex items-center gap-8 text-sm tracking-widest uppercase">
+                <a href="#" onclick="showPage('landing')" class="hover:text-cyan-400 transition-colors nav-link" data-page="landing">Platform</a>
+                <a href="#" onclick="showPage('landing')" class="hover:text-cyan-400 transition-colors nav-link" data-page="landing">Performance</a>
+                <a href="#" onclick="showPage('demo')" class="hover:text-cyan-400 transition-colors nav-link text-cyan-400" data-page="demo">Live Demo</a>
+                <a href="#" onclick="showPage('landing')" class="hover:text-cyan-400 transition-colors nav-link" data-page="landing">Research</a>
+            </div>
+            
+            <button onclick="showPage('demo')" class="btn-primary px-6 py-2 text-sm tracking-widest uppercase font-medium">
+                Try Demo
+            </button>
+        </div>
+    </nav>
+
+    <!-- LANDING PAGE -->
+    <div id="page-landing" class="page-transition page-visible pt-20">
+        
+        <!-- Hero Section with WebGL -->
+        <section class="relative h-screen flex items-center justify-center overflow-hidden">
+            <canvas id="hero-canvas" class="absolute inset-0 w-full h-full"></canvas>
+            
+            <div class="relative z-10 text-center px-6 max-w-6xl mx-auto">
+                <div class="mb-6 inline-block">
+                    <span class="text-xs tracking-[0.3em] uppercase text-gray-500 border border-gray-800 px-4 py-2 rounded-full">
+                        Autonomous Design Intelligence
+                    </span>
+                </div>
+                
+                <h1 class="font-display text-6xl md:text-8xl font-bold mb-6 leading-tight">
+                    <span class="block">SILICON</span>
+                    <span class="block text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-amber-500">
+                        AUTONOMY
+                    </span>
+                </h1>
+                
+                <p class="text-lg md:text-xl text-gray-400 max-w-2xl mx-auto mb-12 leading-relaxed">
+                    AgentIC transforms natural language specifications into production-ready GDSII. 
+                    From concept to tapeout in 6.5 months. 43% cost reduction. 99% time savings.
+                </p>
+                
+                <div class="flex flex-col md:flex-row gap-4 justify-center items-center">
+                    <button onclick="showPage('demo')" class="btn-primary px-8 py-4 text-sm tracking-widest uppercase font-semibold flex items-center gap-2">
+                        <span>Launch Interactive Demo</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                    </button>
+                    <button class="btn-secondary px-8 py-4 text-sm tracking-widest uppercase font-semibold flex items-center gap-2">
+                        <span>View Documentation</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Live Metrics -->
+                <div class="mt-16 grid grid-cols-2 md:grid-cols-4 gap-8 max-w-4xl mx-auto">
+                    <div class="text-center">
+                        <div class="font-display text-3xl font-bold text-cyan-400 counter" data-target="99">0</div>
+                        <div class="text-xs uppercase tracking-widest text-gray-600 mt-2">% Time Reduction</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="font-display text-3xl font-bold text-amber-500 counter" data-target="43">0</div>
+                        <div class="text-xs uppercase tracking-widest text-gray-600 mt-2">% Cost Savings</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="font-display text-3xl font-bold text-cyan-400 counter" data-target="14">0</div>
+                        <div class="text-xs uppercase tracking-widest text-gray-600 mt-2">% First Silicon Success</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="font-display text-3xl font-bold text-amber-500 counter" data-target="950">0</div>
+                        <div class="text-xs uppercase tracking-widest text-gray-600 mt-2">M$ Design Cost (2nm)</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Scroll Indicator -->
+            <div class="absolute bottom-8 left-1/2 transform -translate-x-1/2 flex flex-col items-center gap-2 opacity-50">
+                <span class="text-xs tracking-widest uppercase">Scroll</span>
+                <div class="w-px h-12 bg-gradient-to-b from-cyan-400 to-transparent"></div>
+            </div>
+        </section>
+
+        <!-- Demo Preview Section -->
+        <section class="py-24 px-6 border-y border-gray-800 bg-black/20">
+            <div class="max-w-7xl mx-auto">
+                <div class="grid md:grid-cols-2 gap-12 items-center">
+                    <div>
+                        <h2 class="font-display text-4xl font-bold mb-6">
+                            Experience <span class="text-cyan-400">Autonomous Design</span>
+                        </h2>
+                        <p class="text-gray-400 text-lg mb-8 leading-relaxed">
+                            Watch AgentIC's multi-agent society collaborate in real-time. From natural language 
+                            specification to GDSII layout—see the entire flow in under 2 minutes.
+                        </p>
+                        
+                        <ul class="space-y-4 mb-8">
+                            <li class="flex items-center gap-3">
+                                <div class="w-6 h-6 rounded-full border border-cyan-400/30 flex items-center justify-center">
+                                    <div class="w-2 h-2 rounded-full bg-cyan-400"></div>
+                                </div>
+                                <span class="text-gray-300">5 specialized AI agents working in parallel</span>
+                            </li>
+                            <li class="flex items-center gap-3">
+                                <div class="w-6 h-6 rounded-full border border-cyan-400/30 flex items-center justify-center">
+                                    <div class="w-2 h-2 rounded-full bg-cyan-400"></div>
+                                </div>
+                                <span class="text-gray-300">Real-time RTL generation with syntax highlighting</span>
+                            </li>
+                            <li class="flex items-center gap-3">
+                                <div class="w-6 h-6 rounded-full border border-cyan-400/30 flex items-center justify-center">
+                                    <div class="w-2 h-2 rounded-full bg-cyan-400"></div>
+                                </div>
+                                <span class="text-gray-300">Interactive floorplan and GDSII visualization</span>
+                            </li>
+                            <li class="flex items-center gap-3">
+                                <div class="w-6 h-6 rounded-full border border-cyan-400/30 flex items-center justify-center">
+                                    <div class="w-2 h-2 rounded-full bg-cyan-400"></div>
+                                </div>
+                                <span class="text-gray-300">Live PPA analysis and human comparison</span>
+                            </li>
+                        </ul>
+                        
+                        <button onclick="showPage('demo')" class="btn-primary px-8 py-4 text-sm tracking-widest uppercase font-semibold">
+                            Launch Demo →
+                        </button>
+                    </div>
+                    
+                    <div class="relative">
+                        <div class="absolute -inset-4 bg-gradient-to-r from-cyan-500/20 to-amber-500/20 blur-3xl rounded-full"></div>
+                        <div class="relative border border-gray-800 rounded-lg overflow-hidden bg-black/50">
+                            <div class="flex items-center gap-2 px-4 py-3 border-b border-gray-800 bg-black/30">
+                                <div class="w-3 h-3 rounded-full bg-red-500/50"></div>
+                                <div class="w-3 h-3 rounded-full bg-amber-500/50"></div>
+                                <div class="w-3 h-3 rounded-full bg-green-500/50"></div>
+                                <span class="ml-4 text-xs text-gray-500 font-mono">AgentIC Design Environment</span>
+                            </div>
+                            <div class="p-6 font-mono text-sm space-y-4 opacity-80">
+                                <div class="flex items-center gap-3 text-cyan-400">
+                                    <div class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></div>
+                                    <span>Architect Agent: Analyzing specification...</span>
+                                </div>
+                                <div class="pl-5 text-gray-500">→ Extracted: 12 modules, 5 clock domains</div>
+                                <div class="flex items-center gap-3 text-cyan-400">
+                                    <div class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></div>
+                                    <span>Designer Agent: Generating RTL...</span>
+                                </div>
+                                <div class="pl-5 text-gray-500">→ 2,847 lines SystemVerilog written</div>
+                                <div class="flex items-center gap-3 text-green-400">
+                                    <div class="w-2 h-2 rounded-full bg-green-500"></div>
+                                    <span>QA Agent: Linting complete ✓</span>
+                                </div>
+                                <div class="flex items-center gap-3 text-amber-400">
+                                    <div class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></div>
+                                    <span>Backend Agent: Optimizing placement...</span>
+                                </div>
+                                <div class="mt-4 p-4 border border-gray-800 rounded bg-black/30">
+                                    <div class="flex justify-between text-xs mb-2">
+                                        <span class="text-gray-500">Setup Slack</span>
+                                        <span class="text-green-400">+0.12 ns</span>
+                                    </div>
+                                    <div class="flex justify-between text-xs mb-2">
+                                        <span class="text-gray-500">Power</span>
+                                        <span class="text-cyan-400">423 mW</span>
+                                    </div>
+                                    <div class="flex justify-between text-xs">
+                                        <span class="text-gray-500">Area</span>
+                                        <span class="text-cyan-400">0.35 mm²</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Features Grid -->
+        <section class="py-24 px-6">
+            <div class="max-w-7xl mx-auto">
+                <div class="text-center mb-16">
+                    <h2 class="font-display text-4xl font-bold mb-4">Multi-Agent Society</h2>
+                    <p class="text-gray-400 max-w-2xl mx-auto">
+                        Six specialized agents orchestrate the entire design flow, each with deep domain expertise.
+                    </p>
+                </div>
+                
+                <div class="grid md:grid-cols-3 gap-6">
+                    <div class="border border-gray-800 rounded-lg p-6 hover:border-cyan-400/50 transition-all group">
+                        <div class="w-12 h-12 border border-cyan-400/30 rounded-lg flex items-center justify-center mb-4 group-hover:border-cyan-400 transition-colors">
+                            <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                        </div>
+                        <h3 class="font-display text-lg font-bold mb-2">Architect Agent</h3>
+                        <p class="text-sm text-gray-500">Microarchitecture definition, constraint extraction, PPA target setting</p>
+                    </div>
+                    
+                    <div class="border border-gray-800 rounded-lg p-6 hover:border-cyan-400/50 transition-all group">
+                        <div class="w-12 h-12 border border-cyan-400/30 rounded-lg flex items-center justify-center mb-4 group-hover:border-cyan-400 transition-colors">
+                            <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/>
+                            </svg>
+                        </div>
+                        <h3 class="font-display text-lg font-bold mb-2">Designer Agent</h3>
+                        <p class="text-sm text-gray-500">Synthesizable RTL generation with anti-hallucination engine</p>
+                    </div>
+                    
+                    <div class="border border-gray-800 rounded-lg p-6 hover:border-cyan-400/50 transition-all group">
+                        <div class="w-12 h-12 border border-cyan-400/30 rounded-lg flex items-center justify-center mb-4 group-hover:border-cyan-400 transition-colors">
+                            <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                        </div>
+                        <h3 class="font-display text-lg font-bold mb-2">QA Agent</h3>
+                        <p class="text-sm text-gray-500">Code review, linting, latch detection, multi-driver checks</p>
+                    </div>
+                    
+                    <div class="border border-gray-800 rounded-lg p-6 hover:border-cyan-400/50 transition-all group">
+                        <div class="w-12 h-12 border border-cyan-400/30 rounded-lg flex items-center justify-center mb-4 group-hover:border-cyan-400 transition-colors">
+                            <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+                            </svg>
+                        </div>
+                        <h3 class="font-display text-lg font-bold mb-2">Verification Agent</h3>
+                        <p class="text-sm text-gray-500">Testbench generation, SVA properties, formal verification</p>
+                    </div>
+                    
+                    <div class="border border-gray-800 rounded-lg p-6 hover:border-amber-400/50 transition-all group">
+                        <div class="w-12 h-12 border border-amber-400/30 rounded-lg flex items-center justify-center mb-4 group-hover:border-amber-400 transition-colors">
+                            <svg class="w-6 h-6 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+                            </svg>
+                        </div>
+                        <h3 class="font-display text-lg font-bold mb-2">Backend Agent</h3>
+                        <p class="text-sm text-gray-500">Physical design, PPA optimization, timing closure</p>
+                    </div>
+                    
+                    <div class="border border-gray-800 rounded-lg p-6 hover:border-cyan-400/50 transition-all group">
+                        <div class="w-12 h-12 border border-cyan-400/30 rounded-lg flex items-center justify-center mb-4 group-hover:border-cyan-400 transition-colors">
+                            <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                            </svg>
+                        </div>
+                        <h3 class="font-display text-lg font-bold mb-2">Error Analyst</h3>
+                        <p class="text-sm text-gray-500">Root cause analysis, cross-stage feedback, RTL-to-GDSII loop</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- CTA -->
+        <section class="py-24 px-6 border-t border-gray-800">
+            <div class="max-w-4xl mx-auto text-center">
+                <h2 class="font-display text-5xl font-bold mb-8">
+                    Ready to <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-amber-500">Automate</span>?
+                </h2>
+                <p class="text-xl text-gray-400 mb-12">
+                    Experience the future of silicon design in our interactive demo.
+                </p>
+                <button onclick="showPage('demo')" class="btn-primary px-12 py-5 text-lg tracking-widest uppercase font-bold">
+                    Launch Interactive Demo
+                </button>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="border-t border-gray-800 py-12 px-6 bg-black/40">
+            <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-6">
+                <div class="flex items-center gap-3">
+                    <div class="w-6 h-6 border border-cyan-400 flex items-center justify-center">
+                        <div class="w-3 h-3 bg-cyan-400"></div>
+                    </div>
+                    <span class="font-display font-bold tracking-wider">AGENTIC</span>
+                </div>
+                
+                <div class="flex gap-8 text-sm text-gray-500">
+                    <a href="#" class="hover:text-cyan-400 transition-colors">Documentation</a>
+                    <a href="#" class="hover:text-cyan-400 transition-colors">API Reference</a>
+                    <a href="#" class="hover:text-cyan-400 transition-colors">Research</a>
+                    <a href="#" class="hover:text-cyan-400 transition-colors">GitHub</a>
+                </div>
+                
+                <div class="text-xs text-gray-600">
+                    © 2026 AgentIC. Autonomous Silicon Design.
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- DEMO PAGE -->
+    <div id="page-demo" class="page-transition page-hidden pt-20 min-h-screen flex flex-col">
+        
+        <!-- Demo Header -->
+        <div class="border-b border-gray-800 bg-black/50 backdrop-blur-md">
+            <div class="max-w-7xl mx-auto px-6 py-4">
+                <div class="flex justify-between items-center">
+                    <div>
+                        <h1 class="font-display text-2xl font-bold">Interactive Design Environment</h1>
+                        <p class="text-sm text-gray-500 mt-1">Experience autonomous chip design in real-time</p>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="hidden md:flex items-center gap-2 text-xs font-mono text-gray-500">
+                            <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                            SYSTEM ONLINE
+                        </div>
+                        <button onclick="resetDemo()" class="px-4 py-2 text-xs uppercase tracking-widest border border-gray-700 hover:border-cyan-400 hover:text-cyan-400 transition-colors">
+                            Reset Demo
+                        </button>
+                        <button onclick="showPage('landing')" class="px-4 py-2 text-xs uppercase tracking-widest border border-gray-700 hover:border-cyan-400 hover:text-cyan-400 transition-colors">
+                            Exit Demo
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Demo Interface -->
+        <div class="flex-1 flex flex-col md:flex-row overflow-hidden">
+            
+            <!-- Input Section (Top on mobile, Left on desktop) -->
+            <div class="w-full md:w-80 border-r border-gray-800 bg-black/30 overflow-y-auto">
+                <div class="p-4 border-b border-gray-800">
+                    <h3 class="text-xs uppercase tracking-widest text-gray-500 font-semibold">Specification</h3>
+                </div>
+                
+                <div class="p-4 space-y-4">
+                    <div>
+                        <label class="block text-xs uppercase tracking-widest text-gray-500 mb-2">Design Preset</label>
+                        <select id="preset-select" class="w-full bg-black/50 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-cyan-400 focus:outline-none">
+                            <option value="">Custom Specification...</option>
+                            <option value="riscv">RISC-V Core (RV32IM)</option>
+                            <option value="aes">AES-256 Accelerator</option>
+                            <option value="nic">100G Ethernet NIC</option>
+                            <option value="gpu">Tiny GPU (4-core)</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-xs uppercase tracking-widest text-gray-500 mb-2">Natural Language Spec</label>
+                        <textarea 
+                            id="spec-input" 
+                            class="w-full h-32 bg-black/50 border border-gray-700 rounded-lg p-3 font-mono text-xs focus:border-cyan-400 focus:outline-none resize-none"
+                            placeholder="Describe your chip requirements..."
+                        ></textarea>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">Node</label>
+                            <select id="node-select" class="w-full bg-black/50 border border-gray-700 rounded px-2 py-1 text-xs">
+                                <option>5nm</option>
+                                <option>3nm</option>
+                                <option>7nm</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">Freq (MHz)</label>
+                            <input type="text" id="freq-input" value="1000" class="w-full bg-black/50 border border-gray-700 rounded px-2 py-1 text-xs text-right">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">Power (mW)</label>
+                            <input type="text" id="power-input" value="500" class="w-full bg-black/50 border border-gray-700 rounded px-2 py-1 text-xs text-right">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-600 mb-1">Area (mm²)</label>
+                            <input type="text" id="area-input" value="0.5" class="w-full bg-black/50 border border-gray-700 rounded px-2 py-1 text-xs text-right">
+                        </div>
+                    </div>
+                    
+                    <button onclick="startDesignFlow()" class="w-full py-3 bg-cyan-500/10 border border-cyan-400 text-cyan-400 hover:bg-cyan-400 hover:text-black transition-all font-semibold uppercase tracking-wider text-xs rounded-lg">
+                        Initialize Design
+                    </button>
+                </div>
+                
+                <!-- Agent Monitor -->
+                <div class="border-t border-gray-800 p-4">
+                    <h3 class="text-xs uppercase tracking-widest text-gray-500 font-semibold mb-3">Agent Society</h3>
+                    <div class="space-y-2" id="agent-list">
+                        <!-- Architect -->
+                        <div class="agent-card p-3 border border-gray-800 rounded bg-black/20 text-xs" id="agent-architect">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="font-semibold">Architect</span>
+                                <span class="text-gray-600" id="time-architect">--</span>
+                            </div>
+                            <div class="h-1 bg-gray-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-cyan-400 w-0 transition-all duration-500" id="progress-architect"></div>
+                            </div>
+                        </div>
+                        <!-- Designer -->
+                        <div class="agent-card p-3 border border-gray-800 rounded bg-black/20 text-xs" id="agent-designer">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="font-semibold">Designer</span>
+                                <span class="text-gray-600" id="time-designer">--</span>
+                            </div>
+                            <div class="h-1 bg-gray-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-cyan-400 w-0 transition-all duration-500" id="progress-designer"></div>
+                            </div>
+                        </div>
+                        <!-- QA -->
+                        <div class="agent-card p-3 border border-gray-800 rounded bg-black/20 text-xs" id="agent-qa">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="font-semibold">QA</span>
+                                <span class="text-gray-600" id="time-qa">--</span>
+                            </div>
+                            <div class="h-1 bg-gray-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-cyan-400 w-0 transition-all duration-500" id="progress-qa"></div>
+                            </div>
+                        </div>
+                        <!-- Verification -->
+                        <div class="agent-card p-3 border border-gray-800 rounded bg-black/20 text-xs" id="agent-verify">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="font-semibold">Verification</span>
+                                <span class="text-gray-600" id="time-verify">--</span>
+                            </div>
+                            <div class="h-1 bg-gray-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-cyan-400 w-0 transition-all duration-500" id="progress-verify"></div>
+                            </div>
+                        </div>
+                        <!-- Backend -->
+                        <div class="agent-card p-3 border border-gray-800 rounded bg-black/20 text-xs" id="agent-backend">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="font-semibold">Backend</span>
+                                <span class="text-gray-600" id="time-backend">--</span>
+                            </div>
+                            <div class="h-1 bg-gray-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-amber-500 w-0 transition-all duration-500" id="progress-backend"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- System Log -->
+                <div class="border-t border-gray-800 p-4 h-48 overflow-y-auto font-mono text-xs" id="system-log">
+                    <div class="text-gray-600 mb-1">[SYSTEM] AgentIC v2.1.0 ready</div>
+                    <div class="text-gray-600 mb-1">[SYSTEM] Select preset or enter spec</div>
+                </div>
+            </div>
+
+            <!-- Main Visualization Area -->
+            <div class="flex-1 flex flex-col min-w-0 bg-black/20">
+                
+                <!-- Tabs -->
+                <div class="flex border-b border-gray-800 bg-black/30">
+                    <button onclick="switchTab('architecture')" class="demo-tab px-4 py-3 text-xs uppercase tracking-widest border-b-2 border-cyan-400 text-cyan-400 font-semibold" data-tab="architecture">
+                        Architecture
+                    </button>
+                    <button onclick="switchTab('rtl')" class="demo-tab px-4 py-3 text-xs uppercase tracking-widest border-b-2 border-transparent text-gray-500 hover:text-gray-300" data-tab="rtl">
+                        RTL
+                    </button>
+                    <button onclick="switchTab('floorplan')" class="demo-tab px-4 py-3 text-xs uppercase tracking-widest border-b-2 border-transparent text-gray-500 hover:text-gray-300" data-tab="floorplan">
+                        Floorplan
+                    </button>
+                    <button onclick="switchTab('gdsii')" class="demo-tab px-4 py-3 text-xs uppercase tracking-widest border-b-2 border-transparent text-gray-500 hover:text-gray-300" data-tab="gdsii">
+                        GDSII
+                    </button>
+                    <button onclick="switchTab('ppa')" class="demo-tab px-4 py-3 text-xs uppercase tracking-widest border-b-2 border-transparent text-gray-500 hover:text-gray-300" data-tab="ppa">
+                        PPA
+                    </button>
+                </div>
+
+                <!-- Tab Content -->
+                <div class="flex-1 overflow-auto p-6 relative crt" id="demo-content">
+                    
+                    <!-- Architecture View -->
+                    <div id="view-architecture" class="demo-view max-w-4xl mx-auto">
+                        <div class="flex justify-between items-center mb-6">
+                            <h2 class="font-display text-2xl font-bold">Microarchitecture</h2>
+                            <div class="flex gap-2">
+                                <span class="px-3 py-1 bg-cyan-500/10 border border-cyan-400/30 rounded text-xs text-cyan-400">Auto-Generated</span>
+                            </div>
+                        </div>
+                        
+                        <div class="grid md:grid-cols-2 gap-6">
+                            <div class="border border-gray-800 rounded-lg p-6 bg-black/20">
+                                <h3 class="text-xs uppercase tracking-widest text-gray-500 mb-4">Module Hierarchy</h3>
+                                <div id="module-tree" class="font-mono text-sm space-y-1 text-gray-400">
+                                    <div class="italic">No specification loaded</div>
+                                </div>
+                            </div>
+                            
+                            <div class="border border-gray-800 rounded-lg p-6 bg-black/20">
+                                <h3 class="text-xs uppercase tracking-widest text-gray-500 mb-4">Performance Targets</h3>
+                                <div id="perf-targets" class="space-y-3 text-sm">
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">Frequency</span>
+                                        <span class="font-mono text-cyan-400">-- MHz</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">Power Budget</span>
+                                        <span class="font-mono text-cyan-400">-- mW</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">Area Target</span>
+                                        <span class="font-mono text-cyan-400">-- mm²</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">Process Node</span>
+                                        <span class="font-mono text-cyan-400">-- nm</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- RTL View -->
+                    <div id="view-rtl" class="demo-view hidden">
+                        <div class="flex justify-between items-center mb-4">
+                            <select id="rtl-file-select" class="bg-black/50 border border-gray-700 rounded px-3 py-1 text-sm font-mono">
+                                <option>top.v</option>
+                            </select>
+                            <div class="flex gap-2">
+                                <button class="px-3 py-1 text-xs border border-gray-700 rounded hover:border-cyan-400 transition-colors">Copy</button>
+                                <button class="px-3 py-1 text-xs border border-gray-700 rounded hover:border-cyan-400 transition-colors">Download</button>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-black/50 border border-gray-800 rounded-lg overflow-hidden font-mono text-sm">
+                            <div class="flex border-b border-gray-800">
+                                <div class="w-12 py-4 bg-black/30 text-right pr-3 text-xs text-gray-600 select-none">
+                                    1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10
+                                </div>
+                                <div class="flex-1 p-4 overflow-x-auto" id="rtl-code">
+                                    <span class="text-gray-600 italic">// RTL will appear here...</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-4 grid grid-cols-3 gap-4">
+                            <div class="border border-gray-800 rounded-lg p-4 bg-black/20 text-center">
+                                <div class="text-xs text-gray-500 uppercase mb-1">Lines</div>
+                                <div class="font-display text-2xl font-bold text-cyan-400" id="rtl-loc">0</div>
+                            </div>
+                            <div class="border border-gray-800 rounded-lg p-4 bg-black/20 text-center">
+                                <div class="text-xs text-gray-500 uppercase mb-1">Modules</div>
+                                <div class="font-display text-2xl font-bold text-cyan-400" id="rtl-modules">0</div>
+                            </div>
+                            <div class="border border-gray-800 rounded-lg p-4 bg-black/20 text-center">
+                                <div class="text-xs text-gray-500 uppercase mb-1">Registers</div>
+                                <div class="font-display text-2xl font-bold text-cyan-400" id="rtl-regs">0</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Floorplan View -->
+                    <div id="view-floorplan" class="demo-view hidden">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="font-display text-xl font-bold">Physical Floorplan</h3>
+                            <div class="flex gap-4 text-xs">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-3 h-3 bg-cyan-400/80"></div>
+                                    <span class="text-gray-400">Standard Cells</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <div class="w-3 h-3 bg-amber-500/60"></div>
+                                    <span class="text-gray-400">Macros</span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="relative bg-black/50 border border-gray-800 rounded-lg overflow-hidden" style="height: 500px;">
+                            <canvas id="floorplan-canvas" class="w-full h-full"></canvas>
+                            
+                            <div class="absolute top-4 left-4 bg-black/80 border border-gray-700 rounded-lg p-3 font-mono text-xs">
+                                <div class="text-gray-500 mb-2">DIE STATS</div>
+                                <div>Width: <span class="text-cyan-400" id="die-width">0</span> µm</div>
+                                <div>Height: <span class="text-cyan-400" id="die-height">0</span> µm</div>
+                                <div>Util: <span class="text-amber-500" id="utilization-text">0</span>%</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- GDSII View -->
+                    <div id="view-gdsii" class="demo-view hidden">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="font-display text-xl font-bold">GDSII Layout</h3>
+                            <div class="flex gap-2">
+                                <button onclick="toggleLayer('m1')" class="layer-btn px-3 py-1 text-xs border border-cyan-400 bg-cyan-400/10 text-cyan-400 rounded">M1</button>
+                                <button onclick="toggleLayer('m2')" class="layer-btn px-3 py-1 text-xs border border-amber-500 bg-amber-500/10 text-amber-500 rounded">M2</button>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-black/50 border border-gray-800 rounded-lg overflow-hidden flex items-center justify-center" style="height: 500px;">
+                            <svg id="gdsii-svg" viewBox="0 0 800 500" class="w-full h-full">
+                                <text x="400" y="250" text-anchor="middle" fill="#374151" font-family="JetBrains Mono" font-size="14">
+                                    Run design flow to generate layout
+                                </text>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <!-- PPA View -->
+                    <div id="view-ppa" class="demo-view hidden">
+                        <div class="grid md:grid-cols-3 gap-6 mb-8">
+                            <div class="border border-gray-800 rounded-lg p-6 bg-black/20">
+                                <div class="text-xs uppercase tracking-widest text-gray-500 mb-2">Power</div>
+                                <div class="font-display text-4xl font-bold text-amber-500 mb-1" id="ppa-power">0</div>
+                                <div class="text-xs text-gray-500 mb-4">mW</div>
+                                <div class="space-y-1 text-xs">
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">Leakage</span>
+                                        <span id="power-leakage">0 mW</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">Dynamic</span>
+                                        <span id="power-dynamic">0 mW</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="border border-gray-800 rounded-lg p-6 bg-black/20">
+                                <div class="text-xs uppercase tracking-widest text-gray-500 mb-2">Performance</div>
+                                <div class="font-display text-4xl font-bold text-cyan-400 mb-1" id="ppa-freq">0</div>
+                                <div class="text-xs text-gray-500 mb-4">MHz</div>
+                                <div class="space-y-1 text-xs">
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">Setup</span>
+                                        <span class="text-green-500" id="timing-setup">+0.00 ns</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">Hold</span>
+                                        <span class="text-green-500" id="timing-hold">+0.00 ns</span>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="border border-gray-800 rounded-lg p-6 bg-black/20">
+                                <div class="text-xs uppercase tracking-widest text-gray-500 mb-2">Area</div>
+                                <div class="font-display text-4xl font-bold text-purple-500 mb-1" id="ppa-area">0</div>
+                                <div class="text-xs text-gray-500 mb-4">mm²</div>
+                                <div class="space-y-1 text-xs">
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">Cells</span>
+                                        <span id="area-cells">0 K</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-gray-500">Macros</span>
+                                        <span id="area-macros">0 %</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Comparison -->
+                        <div class="border border-gray-800 rounded-lg p-6 bg-black/20">
+                            <h3 class="text-xs uppercase tracking-widest text-gray-500 mb-6">Human vs. AgentIC</h3>
+                            
+                            <div class="space-y-6">
+                                <div>
+                                    <div class="flex justify-between text-sm mb-2">
+                                        <span class="text-gray-400">Development Time</span>
+                                        <span class="text-cyan-400">68% reduction</span>
+                                    </div>
+                                    <div class="h-6 bg-gray-800 rounded-full overflow-hidden flex text-xs">
+                                        <div class="h-full bg-gray-600 flex items-center justify-center" style="width: 100%">80 weeks</div>
+                                        <div class="h-full bg-cyan-400 flex items-center justify-center text-black font-semibold" style="width: 32%">26 weeks</div>
+                                    </div>
+                                </div>
+                                
+                                <div>
+                                    <div class="flex justify-between text-sm mb-2">
+                                        <span class="text-gray-400">Engineering Cost</span>
+                                        <span class="text-amber-500">67% reduction</span>
+                                    </div>
+                                    <div class="h-6 bg-gray-800 rounded-full overflow-hidden flex text-xs">
+                                        <div class="h-full bg-gray-600 flex items-center justify-center" style="width: 100%">$45M</div>
+                                        <div class="h-full bg-amber-500 flex items-center justify-center text-black font-semibold" style="width: 33%">$15M</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Page Navigation
+        function showPage(page) {
+            const landing = document.getElementById('page-landing');
+            const demo = document.getElementById('page-demo');
+            const scanline = document.getElementById('demo-scanline');
+            
+            if (page === 'landing') {
+                landing.classList.remove('page-hidden');
+                landing.classList.add('page-visible');
+                demo.classList.remove('page-visible');
+                demo.classList.add('page-hidden');
+                scanline.classList.add('hidden');
+                document.body.style.overflow = 'auto';
+            } else {
+                landing.classList.remove('page-visible');
+                landing.classList.add('page-hidden');
+                demo.classList.remove('page-hidden');
+                demo.classList.add('page-visible');
+                scanline.classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+                
+                // Initialize demo canvas if needed
+                setTimeout(() => {
+                    if (document.getElementById('floorplan-canvas').width === 0) {
+                        updateFloorplanView();
+                    }
+                }, 100);
+            }
+            
+            // Update nav
+            document.querySelectorAll('.nav-link').forEach(link => {
+                if (link.dataset.page === page) {
+                    link.classList.add('text-cyan-400');
+                } else {
+                    link.classList.remove('text-cyan-400');
+                }
+            });
+        }
+
+        // Custom Cursor
+        const cursorDot = document.querySelector('.cursor-dot');
+        const cursorOutline = document.querySelector('.cursor-outline');
+        
+        window.addEventListener('mousemove', (e) => {
+            const posX = e.clientX;
+            const posY = e.clientY;
+            
+            cursorDot.style.left = `${posX}px`;
+            cursorDot.style.top = `${posY}px`;
+            
+            cursorOutline.animate({
+                left: `${posX}px`,
+                top: `${posY}px`
+            }, { duration: 500, fill: "forwards" });
+        });
+        
+        const interactiveElements = document.querySelectorAll('a, button, .agent-card, select, textarea, input');
+        interactiveElements.forEach(el => {
+            el.addEventListener('mouseenter', () => cursorOutline.classList.add('hover'));
+            el.addEventListener('mouseleave', () => cursorOutline.classList.remove('hover'));
+        });
+
+        // WebGL Hero Background
+        const canvas = document.getElementById('hero-canvas');
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+        
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        
+        const geometry = new THREE.BufferGeometry();
+        const count = 2000;
+        const positions = new Float32Array(count * 3);
+        const colors = new Float32Array(count * 3);
+        
+        for(let i = 0; i < count * 3; i += 3) {
+            positions[i] = (Math.random() - 0.5) * 20;
+            positions[i + 1] = (Math.random() - 0.5) * 20;
+            positions[i + 2] = (Math.random() - 0.5) * 20;
+            
+            const mix = Math.random();
+            colors[i] = mix * 1 + (1 - mix) * 0;
+            colors[i + 1] = mix * 0.6 + (1 - mix) * 0.94;
+            colors[i + 2] = mix * 0 + (1 - mix) * 1;
+        }
+        
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        
+        const material = new THREE.PointsMaterial({
+            size: 0.05,
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.8,
+            blending: THREE.AdditiveBlending
+        });
+        
+        const particles = new THREE.Points(geometry, material);
+        scene.add(particles);
+        
+        const lineGeometry = new THREE.BufferGeometry();
+        const linePositions = [];
+        
+        for(let i = 0; i < 100; i++) {
+            const x1 = (Math.random() - 0.5) * 15;
+            const y1 = (Math.random() - 0.5) * 15;
+            const z1 = (Math.random() - 0.5) * 15;
+            linePositions.push(x1, y1, z1, x1 + (Math.random() - 0.5) * 3, y1 + (Math.random() - 0.5) * 3, z1 + (Math.random() - 0.5) * 3);
+        }
+        
+        lineGeometry.setAttribute('position', new THREE.Float32BufferAttribute(linePositions, 3));
+        
+        const lineMaterial = new THREE.LineBasicMaterial({
+            color: 0x00f0ff,
+            transparent: true,
+            opacity: 0.1
+        });
+        
+        const lines = new THREE.LineSegments(lineGeometry, lineMaterial);
+        scene.add(lines);
+        
+        camera.position.z = 5;
+        
+        let mouseX = 0, mouseY = 0;
+        window.addEventListener('mousemove', (e) => {
+            mouseX = (e.clientX / window.innerWidth) * 2 - 1;
+            mouseY = -(e.clientY / window.innerHeight) * 2 + 1;
+        });
+        
+        let time = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.001;
+            
+            particles.rotation.y = time * 0.2;
+            particles.rotation.x = mouseY * 0.2;
+            particles.rotation.z = mouseX * 0.1;
+            lines.rotation.y = time * 0.1;
+            
+            const scale = 1 + Math.sin(time * 2) * 0.02;
+            particles.scale.set(scale, scale, scale);
+            
+            renderer.render(scene, camera);
+        }
+        animate();
+        
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Counter Animation
+        const counters = document.querySelectorAll('.counter');
+        const animateCounter = (counter) => {
+            const target = +counter.getAttribute('data-target');
+            const increment = target / 100;
+            let current = 0;
+            
+            const updateCount = () => {
+                if(current < target) {
+                    current += increment;
+                    counter.innerText = Math.ceil(current);
+                    setTimeout(updateCount, 20);
+                } else {
+                    counter.innerText = target;
+                }
+            };
+            updateCount();
+        };
+        
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if(entry.isIntersecting) {
+                    animateCounter(entry.target);
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.5 });
+        
+        counters.forEach(counter => observer.observe(counter));
+
+        // DEMO FUNCTIONALITY
+        const presets = {
+            riscv: {
+                spec: "32-bit RISC-V processor (RV32IM) with 5-stage pipeline, branch predictor, 8KB I/D caches. Target 1.2GHz at 5nm. 450mW power budget. AXI4 interface.",
+                node: "5nm", freq: "1200", power: "450", area: "0.35"
+            },
+            aes: {
+                spec: "AES-256 hardware accelerator with GCM mode. 128-bit data path, side-channel resistant. Target 500MHz at 7nm. AXI4-Stream interface.",
+                node: "7nm", freq: "500", power: "120", area: "0.08"
+            },
+            nic: {
+                spec: "100G Ethernet NIC with RDMA support. 32K TX/RX descriptors, checksum offload. PCIe Gen4 x16. Target 800MHz at 5nm. 800mW budget.",
+                node: "5nm", freq: "800", power: "800", area: "0.65"
+            },
+            gpu: {
+                spec: "4-core SIMD GPU with 128 ALUs per core. Texture mapping, rasterizer, 64KB L1 cache. Target 1.5GHz at 3nm. 2W power budget.",
+                node: "3nm", freq: "1500", power: "2000", area: "1.2"
+            }
+        };
+
+        const rtlTemplates = {
+            riscv: `<span class="syntax-comment">// RISC-V Core - Auto-generated by AgentIC</span>
+<span class="syntax-keyword">module</span> <span class="syntax-type">riscv_core</span> #(
+    <span class="syntax-keyword">parameter</span> <span class="syntax-type">XLEN</span> = <span class="syntax-number">32</span>
+) (
+    <span class="syntax-keyword">input</span>  <span class="syntax-type">logic</span>        clk,
+    <span class="syntax-keyword">input</span>  <span class="syntax-type">logic</span>        rst_n,
+    <span class="syntax-comment">// AXI4 Interface</span>
+    <span class="syntax-keyword">output</span> <span class="syntax-type">logic</span> [<span class="syntax-number">31</span>:<span class="syntax-number">0</span>] awaddr,
+    <span class="syntax-keyword">output</span> <span class="syntax-type">logic</span>        awvalid,
+    <span class="syntax-keyword">input</span>  <span class="syntax-type">logic</span>        awready
+);
+
+    <span class="syntax-comment">// Pipeline stages</span>
+    <span class="syntax-type">logic</span> [<span class="syntax-number">31</span>:<span class="syntax-number">0</span>] pc, pc_next;
+    <span class="syntax-type">logic</span> [<span class="syntax-number">31</span>:<span class="syntax-number">0</span>] regs [<span class="syntax-number">0</span>:<span class="syntax-number">31</span>];
+    
+    <span class="syntax-keyword">always_ff</span> @(<span class="syntax-keyword">posedge</span> clk <span class="syntax-keyword">or negedge</span> rst_n) <span class="syntax-keyword">begin</span>
+        <span class="syntax-keyword">if</span> (!rst_n) pc <= <span class="syntax-number">32'h0</span>;
+        <span class="syntax-keyword">else</span> pc <= pc_next;
+    <span class="syntax-keyword">end</span>
+
+<span class="syntax-keyword">endmodule</span>`
+        };
+
+        document.getElementById('preset-select')?.addEventListener('change', (e) => {
+            const preset = presets[e.target.value];
+            if (preset) {
+                document.getElementById('spec-input').value = preset.spec;
+                document.getElementById('node-select').value = preset.node;
+                document.getElementById('freq-input').value = preset.freq;
+                document.getElementById('power-input').value = preset.power;
+                document.getElementById('area-input').value = preset.area;
+            }
+        });
+
+        function log(message, type = 'info') {
+            const logEl = document.getElementById('system-log');
+            const time = new Date().toLocaleTimeString('en-US', { hour12: false });
+            const color = type === 'error' ? 'text-red-500' : type === 'success' ? 'text-green-500' : 'text-gray-400';
+            const prefix = type === 'error' ? '[ERROR]' : type === 'success' ? '[SUCCESS]' : '[INFO]';
+            logEl.innerHTML += `<div class="${color} mb-1 text-xs">[${time}] ${prefix} ${message}</div>`;
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        function setAgentStatus(agent, status, progress = 0) {
+            const card = document.getElementById(`agent-${agent}`);
+            const progressEl = document.getElementById(`progress-${agent}`);
+            const timeEl = document.getElementById(`time-${agent}`);
+            
+            card.classList.remove('agent-active', 'agent-complete', 'agent-error');
+            
+            if (status === 'active') {
+                card.classList.add('agent-active');
+                timeEl.textContent = 'RUNNING';
+            } else if (status === 'complete') {
+                card.classList.add('agent-complete');
+                timeEl.textContent = 'DONE';
+            } else if (status === 'error') {
+                card.classList.add('agent-error');
+                timeEl.textContent = 'ERROR';
+            } else {
+                timeEl.textContent = '--';
+            }
+            
+            progressEl.style.width = `${progress}%`;
+        }
+
+        async function startDesignFlow() {
+            const spec = document.getElementById('spec-input').value;
+            if (!spec) {
+                log('Please enter a specification', 'error');
+                return;
+            }
+
+            // Reset
+            ['architect', 'designer', 'qa', 'verify', 'backend'].forEach(agent => {
+                setAgentStatus(agent, 'idle', 0);
+            });
+            
+            log('Initializing design flow...');
+
+            // Architect
+            setAgentStatus('architect', 'active', 20);
+            log('Architect: Parsing specification...');
+            await sleep(600);
+            setAgentStatus('architect', 'active', 60);
+            log('Architect: Defining module hierarchy...');
+            await sleep(600);
+            setAgentStatus('architect', 'complete', 100);
+            log('Architecture complete', 'success');
+            updateArchitectureView();
+            switchTab('architecture');
+
+            // Designer
+            await sleep(400);
+            setAgentStatus('designer', 'active', 30);
+            log('Designer: Generating RTL...');
+            await sleep(800);
+            setAgentStatus('designer', 'active', 70);
+            log('Designer: Optimizing logic...');
+            await sleep(600);
+            setAgentStatus('designer', 'complete', 100);
+            log('RTL generation: 2,847 lines', 'success');
+            updateRTLView();
+
+            // QA
+            await sleep(300);
+            setAgentStatus('qa', 'active', 40);
+            log('QA: Running lint checks...');
+            await sleep(500);
+            setAgentStatus('qa', 'complete', 100);
+            log('QA passed: 0 errors', 'success');
+
+            // Verification
+            await sleep(300);
+            setAgentStatus('verify', 'active', 50);
+            log('Verification: Generating testbench...');
+            await sleep(700);
+            setAgentStatus('verify', 'complete', 100);
+            log('Verification: 94% coverage', 'success');
+
+            // Backend
+            await sleep(400);
+            setAgentStatus('backend', 'active', 25);
+            log('Backend: Synthesizing netlist...');
+            await sleep(800);
+            setAgentStatus('backend', 'active', 60);
+            log('Backend: Placement & routing...');
+            await sleep(700);
+            log('Backend: Setup violation detected', 'error');
+            await sleep(400);
+            log('Backend: Auto-fixing pipeline stage...');
+            await sleep(600);
+            setAgentStatus('backend', 'active', 90);
+            log('Backend: Re-routing...');
+            await sleep(500);
+            setAgentStatus('backend', 'complete', 100);
+            log('Physical design: DRC clean', 'success');
+
+            updateFloorplanView();
+            updateGDSIIView();
+            updatePPAView();
+            
+            log('Design flow complete!', 'success');
+            setTimeout(() => switchTab('ppa'), 1000);
+        }
+
+        function updateArchitectureView() {
+            const preset = document.getElementById('preset-select').value || 'riscv';
+            
+            document.getElementById('module-tree').innerHTML = `<div class="text-cyan-400 mb-2">riscv_core</div>
+<div class="pl-4 text-gray-400 text-xs">├── if_stage <span class="text-gray-600">// Fetch</span></div>
+<div class="pl-4 text-gray-400 text-xs">├── id_stage <span class="text-gray-600">// Decode</span></div>
+<div class="pl-4 text-gray-400 text-xs">├── ex_stage <span class="text-gray-600">// Execute</span></div>
+<div class="pl-4 text-gray-400 text-xs">├── mem_stage <span class="text-gray-600">// Memory</span></div>
+<div class="pl-4 text-gray-400 text-xs">├── wb_stage <span class="text-gray-600">// Writeback</span></div>
+<div class="pl-4 text-gray-400 text-xs">├── regfile <span class="text-gray-600">// x0-x31</span></div>
+<div class="pl-4 text-gray-400 text-xs">├── icache <span class="text-gray-600">// 8KB</span></div>
+<div class="pl-4 text-gray-400 text-xs">└── dcache <span class="text-gray-600">// 8KB</span></div>`;
+
+            const freq = document.getElementById('freq-input').value;
+            const power = document.getElementById('power-input').value;
+            const area = document.getElementById('area-input').value;
+            const node = document.getElementById('node-select').value;
+
+            document.getElementById('perf-targets').innerHTML = `
+                <div class="flex justify-between text-sm"><span class="text-gray-500">Frequency</span><span class="font-mono text-cyan-400">${freq} MHz</span></div>
+                <div class="flex justify-between text-sm"><span class="text-gray-500">Power Budget</span><span class="font-mono text-cyan-400">${power} mW</span></div>
+                <div class="flex justify-between text-sm"><span class="text-gray-500">Area Target</span><span class="font-mono text-cyan-400">${area} mm²</span></div>
+                <div class="flex justify-between text-sm"><span class="text-gray-500">Process Node</span><span class="font-mono text-cyan-400">${node}</span></div>`;
+        }
+
+        function updateRTLView() {
+            document.getElementById('rtl-code').innerHTML = rtlTemplates.riscv;
+            document.getElementById('rtl-loc').textContent = '2,847';
+            document.getElementById('rtl-modules').textContent = '12';
+            document.getElementById('rtl-regs').textContent = '156';
+        }
+
+        function updateFloorplanView() {
+            const canvas = document.getElementById('floorplan-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            
+            const w = canvas.width, h = canvas.height;
+            ctx.fillStyle = '#0a0a0f';
+            ctx.fillRect(0, 0, w, h);
+            
+            const dieW = w * 0.8, dieH = h * 0.8;
+            const dieX = (w - dieW) / 2, dieY = (h - dieH) / 2;
+            
+            ctx.strokeStyle = '#374151';
+            ctx.strokeRect(dieX, dieY, dieW, dieH);
+            
+            // Grid
+            const cols = 20, rows = 20;
+            const cellW = dieW / cols, cellH = dieH / rows;
+            
+            for (let i = 0; i < cols; i++) {
+                for (let j = 0; j < rows; j++) {
+                    if (Math.random() > 0.4) {
+                        ctx.fillStyle = 'rgba(0, 240, 255, 0.3)';
+                        ctx.fillRect(dieX + i * cellW + 1, dieY + j * cellH + 1, cellW - 2, cellH - 2);
+                    }
+                }
+            }
+            
+            // Macros
+            ctx.fillStyle = 'rgba(255, 157, 0, 0.6)';
+            ctx.fillRect(dieX + dieW * 0.1, dieY + dieH * 0.1, dieW * 0.15, dieH * 0.2);
+            ctx.fillRect(dieX + dieW * 0.75, dieY + dieH * 0.1, dieW * 0.15, dieH * 0.2);
+            
+            document.getElementById('die-width').textContent = '850';
+            document.getElementById('die-height').textContent = '412';
+            document.getElementById('utilization-text').textContent = '78';
+        }
+
+        function updateGDSIIView() {
+            const svg = document.getElementById('gdsii-svg');
+            let content = '';
+            
+            for (let i = 0; i < 200; i++) {
+                const x = 50 + Math.random() * 700;
+                const y = 50 + Math.random() * 400;
+                const w = 10 + Math.random() * 80;
+                const h = 2 + Math.random() * 15;
+                content += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#00f0ff" opacity="0.4" class="layer-m1"/>`;
+            }
+            
+            svg.innerHTML = content;
+        }
+
+        function updatePPAView() {
+            const preset = document.getElementById('preset-select').value || 'riscv';
+            const data = {
+                riscv: { power: 423, leakage: 45, dynamic: 378, freq: 1200, setup: 0.12, hold: 0.08, area: 0.35, cells: 284, macros: 15 },
+                aes: { power: 98, leakage: 12, dynamic: 86, freq: 500, setup: 0.18, hold: 0.11, area: 0.08, cells: 45, macros: 0 },
+                nic: { power: 756, leakage: 89, dynamic: 667, freq: 800, setup: 0.05, hold: 0.09, area: 0.62, cells: 520, macros: 25 },
+                gpu: { power: 1850, leakage: 234, dynamic: 1616, freq: 1500, setup: -0.02, hold: 0.07, area: 1.18, cells: 1200, macros: 40 }
+            }[preset] || data.riscv;
+            
+            document.getElementById('ppa-power').textContent = data.power;
+            document.getElementById('power-leakage').textContent = data.leakage + ' mW';
+            document.getElementById('power-dynamic').textContent = data.dynamic + ' mW';
+            document.getElementById('ppa-freq').textContent = data.freq;
+            document.getElementById('timing-setup').textContent = (data.setup >= 0 ? '+' : '') + data.setup.toFixed(2) + ' ns';
+            document.getElementById('timing-setup').className = data.setup < 0 ? 'text-red-500' : 'text-green-500';
+            document.getElementById('timing-hold').textContent = '+' + data.hold.toFixed(2) + ' ns';
+            document.getElementById('ppa-area').textContent = data.area;
+            document.getElementById('area-cells').textContent = data.cells + ' K';
+            document.getElementById('area-macros').textContent = data.macros + ' %';
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.demo-view').forEach(v => v.classList.add('hidden'));
+            document.querySelectorAll('.demo-tab').forEach(b => {
+                b.classList.remove('border-cyan-400', 'text-cyan-400');
+                b.classList.add('border-transparent', 'text-gray-500');
+            });
+            
+            document.getElementById(`view-${tab}`).classList.remove('hidden');
+            document.querySelector(`[data-tab="${tab}"]`).classList.remove('border-transparent', 'text-gray-500');
+            document.querySelector(`[data-tab="${tab}"]`).classList.add('border-cyan-400', 'text-cyan-400');
+            
+            if (tab === 'floorplan') setTimeout(updateFloorplanView, 100);
+        }
+
+        function toggleLayer(layer) {
+            const elements = document.querySelectorAll(`.layer-${layer}`);
+            const isHidden = elements[0]?.style.display === 'none';
+            elements.forEach(el => el.style.display = isHidden ? 'block' : 'none');
+            event.target.style.opacity = isHidden ? '1' : '0.3';
+        }
+
+        function resetDemo() {
+            document.getElementById('spec-input').value = '';
+            document.getElementById('preset-select').value = '';
+            ['architect', 'designer', 'qa', 'verify', 'backend'].forEach(agent => setAgentStatus(agent, 'idle', 0));
+            document.getElementById('system-log').innerHTML = '<div class="text-gray-600 mb-1 text-xs">[SYSTEM] AgentIC v2.1.0 ready</div><div class="text-gray-600 mb-1 text-xs">[SYSTEM] Select preset or enter spec</div>';
+            switchTab('architecture');
+        }
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+    </script>
+</body>
+</html>
